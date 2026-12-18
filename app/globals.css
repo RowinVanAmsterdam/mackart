@@ -1,273 +1,115 @@
 @import 'tailwindcss';
-@import 'tw-animate-css';
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * Macaw house style (macaw.nl): Assistant, ink #1c1c1c, warm paper #f8f5f2, Macaw yellow #fbd200,
+ * yellow pill buttons. The kart twist: heavy italic display type, checkered flags, big race numbers.
+ */
+@theme {
+  --font-sans: var(--font-assistant), system-ui, sans-serif;
+  --font-display: var(--font-rubik), var(--font-assistant), system-ui, sans-serif;
 
-:root {
-  /* Mario Kart 8 Color System */
-  /* Background: deep royal blue, like MK8's menu sky */
-  --background: #1a3fa8;
-  --background-deep: #122e80;
-  --background-mid: #1e4bbf;
+  --color-ink: #1c1c1c;
+  --color-ink-soft: #3a3a3a;
+  --color-paper: #f8f5f2;
+  --color-sand: #efe9e2;
+  --color-line: #e3dcd3;
+  --color-muted: #6f6a64;
+  --color-yellow: #fbd200;
+  --color-yellow-soft: #fff4b8;
 
-  /* Panels: glossy white cards floating on the blue */
-  --card: rgba(255, 255, 255, 0.95);
-  --card-foreground: #0f1f5c;
-  --popover: #ffffff;
-  --popover-foreground: #0f1f5c;
+  --color-through: #1f9d55;
+  --color-through-soft: #dcf3e5;
+  --color-chance: #b38f00;
+  --color-chance-soft: #fff4b8;
+  --color-out: #9b958e;
+  --color-out-soft: #eeeae5;
 
-  /* Primary: MK8 yellow */
-  --primary: #fbd200;
-  --primary-foreground: #1a2a00;
+  --color-gold: #fbd200;
+  --color-silver: #c9c6c1;
+  --color-bronze: #d08b4f;
 
-  /* Secondary: white with blue tint */
-  --secondary: rgba(255, 255, 255, 0.18);
-  --secondary-foreground: #ffffff;
-
-  /* Text on blue background */
-  --foreground: #ffffff;
-
-  /* Muted text on blue */
-  --muted: rgba(255, 255, 255, 0.12);
-  --muted-foreground: rgba(255, 255, 255, 0.55);
-
-  /* Accent */
-  --accent: #fbd200;
-  --accent-foreground: #1a2a00;
-
-  /* Destructive */
-  --destructive: #e53e3e;
-  --destructive-foreground: #ffffff;
-
-  /* Borders on blue: subtle white */
-  --border: rgba(255, 255, 255, 0.18);
-  --input: rgba(255, 255, 255, 0.15);
-  --ring: #fbd200;
-
-  /* Charts */
-  --chart-1: #fbd200;
-  --chart-2: #4ade80;
-  --chart-3: #f87171;
-  --chart-4: #a78bfa;
-  --chart-5: #60a5fa;
-
-  /* Corner radius - MK8 uses medium-large rounds */
-  --radius: 1rem;
-
-  /* Pool accent colors - vivid, distinct */
-  --pool-a: #ef4444;
-  --pool-b: #22c55e;
-  --pool-c: #a855f7;
-  --pool-d: #f97316;
-
-  /* Status colors */
-  --qualified: #22c55e;
-  --last-chance: #fbd200;
-  --eliminated: #ef4444;
-}
-
-@theme inline {
-  --font-sans: 'Nunito', 'Geist', sans-serif;
-  --font-mono: 'Geist Mono', monospace;
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-
-  --color-pool-a: var(--pool-a);
-  --color-pool-b: var(--pool-b);
-  --color-pool-c: var(--pool-c);
-  --color-pool-d: var(--pool-d);
-  --color-qualified: var(--qualified);
-  --color-last-chance: var(--last-chance);
-  --color-eliminated: var(--eliminated);
-  --color-background-deep: var(--background-deep);
-  --color-background-mid: var(--background-mid);
+  --radius-card: 1.25rem;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+  html {
+    -webkit-font-smoothing: antialiased;
   }
   body {
-    @apply bg-background text-foreground;
-    background: linear-gradient(160deg, #1e4bbf 0%, #1240a8 40%, #0d2e80 100%);
-    min-height: 100vh;
+    @apply bg-paper text-ink font-sans;
+  }
+  ::selection {
+    background: var(--color-yellow);
+    color: var(--color-ink);
   }
 }
 
-/* ── Animations ─────────────────────────────────────────── */
-@keyframes fade-up {
-  from { transform: translateY(12px); opacity: 0; }
-  to   { transform: translateY(0);    opacity: 1; }
+@utility font-display {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
-@keyframes pop-in {
-  0%   { transform: scale(0.85); opacity: 0; }
-  70%  { transform: scale(1.04); }
-  100% { transform: scale(1);    opacity: 1; }
+/* Checkered flag pattern; colour follows currentColor. */
+@utility checkered {
+  background-image: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0);
+  background-size: 12px 12px;
 }
 
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50%       { transform: translateY(-6px); }
+@utility checkered-lg {
+  background-image: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0);
+  background-size: 24px 24px;
 }
 
-@keyframes glow-yellow {
-  0%, 100% { box-shadow: 0 4px 0 #c9a800, 0 0 20px rgba(251,210,0,0.3); }
-  50%       { box-shadow: 0 4px 0 #c9a800, 0 0 35px rgba(251,210,0,0.55); }
+/* Outlined background lettering. */
+@utility text-ghost {
+  color: transparent;
+  -webkit-text-stroke: 2px rgb(28 28 28 / 0.09);
 }
 
-@keyframes slide-in-right {
-  from { transform: translateX(20px); opacity: 0; }
-  to   { transform: translateX(0);    opacity: 1; }
+/* Start lights on the home page: three red, then green, lit one after another. */
+@keyframes light-red {
+  from { background: #3a3532; box-shadow: none; }
+  to { background: #e52521; box-shadow: 0 0 0 5px rgb(229 37 33 / 0.18), 0 0 32px 6px rgb(229 37 33 / 0.5); }
+}
+@keyframes light-green {
+  from { background: #3a3532; box-shadow: none; }
+  to { background: #34d378; box-shadow: 0 0 0 5px rgb(31 157 85 / 0.2), 0 0 40px 8px rgb(52 211 120 / 0.55); }
+}
+@utility animate-light-red {
+  animation: light-red 0.18s ease-out both;
+}
+@utility animate-light-green {
+  animation: light-green 0.25s ease-out both;
 }
 
-.animate-fade-up       { animation: fade-up 0.35s ease-out; }
-.animate-pop-in        { animation: pop-in  0.4s cubic-bezier(0.34,1.56,0.64,1); }
-.animate-float         { animation: float   3s ease-in-out infinite; }
-.animate-glow          { animation: glow-yellow 2.5s ease-in-out infinite; }
-.animate-slide-in      { animation: slide-in-right 0.3s ease-out; }
-
-/* ── MK8-style white panel card ──────────────────────────── */
-/* White glossy card on blue — the signature MK8 panel look  */
-.mk-panel {
-  background: rgba(255, 255, 255, 0.96);
-  border-radius: 1.25rem;
-  box-shadow:
-    0 2px 0 rgba(255,255,255,0.6) inset,   /* top gloss */
-    0 8px 32px rgba(0, 0, 40, 0.28),
-    0 2px 8px  rgba(0, 0, 40, 0.16);
-  color: #0f1f5c;
+@keyframes rise {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
 }
 
-/* Slightly translucent variant for secondary panels */
-.mk-panel-glass {
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 1.25rem;
-  box-shadow: 0 4px 20px rgba(0, 0, 40, 0.2);
-  backdrop-filter: blur(12px);
-  color: #ffffff;
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 
-/* ── MK8-style game button (yellow pill) ─────────────────── */
-.game-button {
-  position: relative;
-  overflow: hidden;
-  transition: transform 0.1s, box-shadow 0.1s;
-  box-shadow: 0 5px 0 #c9a800, 0 8px 24px rgba(251,210,0,0.25);
-}
-.game-button:hover {
-  transform: translateY(1px);
-  box-shadow: 0 4px 0 #c9a800, 0 6px 18px rgba(251,210,0,0.25);
-}
-.game-button:active {
-  transform: translateY(3px);
-  box-shadow: 0 2px 0 #c9a800, 0 3px 10px rgba(251,210,0,0.2);
+@utility animate-rise {
+  animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-/* Secondary button (white on blue) */
-.game-button-white {
-  background: rgba(255, 255, 255, 0.95);
-  color: #1240a8;
-  box-shadow: 0 5px 0 rgba(255,255,255,0.4), 0 8px 24px rgba(0,0,40,0.2);
-  transition: transform 0.1s, box-shadow 0.1s;
-}
-.game-button-white:hover {
-  transform: translateY(1px);
-  box-shadow: 0 4px 0 rgba(255,255,255,0.4), 0 6px 18px rgba(0,0,40,0.2);
-}
-.game-button-white:active {
-  transform: translateY(3px);
-  box-shadow: 0 2px 0 rgba(255,255,255,0.4);
+@utility animate-pulse-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
 }
 
-/* ── Pool card ───────────────────────────────────────────── */
-.pool-card {
-  position: relative;
-  overflow: hidden;
-  transition: transform 0.15s, box-shadow 0.15s;
-}
-.pool-card:hover {
-  transform: translateY(-2px);
+dialog::backdrop {
+  background: rgb(28 28 28 / 0.55);
+  backdrop-filter: blur(2px);
 }
 
-/* ── Character avatar ────────────────────────────────────── */
-.character-avatar {
-  border-radius: 50%;
-  border: 2.5px solid rgba(255,255,255,0.5);
-  box-shadow: 0 2px 8px rgba(0,0,40,0.3);
-  transition: transform 0.15s, box-shadow 0.15s;
-}
-.character-avatar:hover {
-  transform: scale(1.08);
-  box-shadow: 0 0 14px rgba(251,210,0,0.4);
-}
-
-/* ── Scoreboard rank rows ────────────────────────────────── */
-.rank-1-row { background: linear-gradient(90deg, rgba(251,210,0,0.18) 0%, transparent 100%); }
-.rank-2-row { background: linear-gradient(90deg, rgba(192,192,192,0.12) 0%, transparent 100%); }
-.rank-3-row { background: linear-gradient(90deg, rgba(180,100,20,0.12) 0%, transparent 100%); }
-
-/* ── Status badges ───────────────────────────────────────── */
-.badge-qualified   { background: rgba(34,197,94,0.2);  color: #22c55e; border: 1px solid rgba(34,197,94,0.4); }
-.badge-last-chance { background: rgba(251,210,0,0.2);  color: #b89000; border: 1px solid rgba(251,210,0,0.4); }
-.badge-eliminated  { background: rgba(239,68,68,0.2);  color: #ef4444; border: 1px solid rgba(239,68,68,0.4); }
-
-/* ── Custom scrollbar ────────────────────────────────────── */
-::-webkit-scrollbar       { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: rgba(0,0,40,0.2); border-radius: 3px; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
-
-/* ── Section header accent bar ───────────────────────────── */
-.section-header {
-  position: relative;
-  padding-left: 1rem;
-}
-.section-header::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 4px;
-  height: 1.5rem;
-  background: #fbd200;
-  border-radius: 2px;
-}
-
-/* ── Inputs on blue bg ───────────────────────────────────── */
-input:focus, select:focus, textarea:focus {
-  outline: none;
-  ring: 2px solid rgba(251,210,0,0.6);
-  border-color: rgba(251,210,0,0.6);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
