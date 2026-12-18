@@ -1,51 +1,26 @@
 import type { Metadata, Viewport } from 'next'
-import { Nunito } from 'next/font/google'
-import { Analytics } from '@vercel/analytics/next'
+import { Assistant, Rubik } from 'next/font/google'
+import { Providers } from '@/components/providers'
 import './globals.css'
 
-const nunito = Nunito({ 
-  subsets: ["latin"],
-  variable: '--font-nunito',
-  weight: ['400', '500', '600', '700', '800', '900']
-});
+const assistant = Assistant({ subsets: ['latin'], variable: '--font-assistant', weight: ['400', '600', '700', '800'] })
+const rubik = Rubik({ subsets: ['latin'], variable: '--font-rubik', weight: ['700', '800', '900'], style: ['italic'] })
 
 export const metadata: Metadata = {
-  title: 'Mackart - Mario Kart Tournament Manager',
-  description: 'A playful tournament management app for your Mario Kart party nights!',
-  generator: 'v0.app',
-  icons: {
-    icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
-    ],
-    apple: '/apple-icon.png',
-  },
+  title: 'Mackart',
+  description: 'Mario Kart-toernooien bij Macaw: pools, last chance en knock-out.',
+  icons: { icon: '/icon.svg' },
 }
 
 export const viewport: Viewport = {
-  themeColor: '#1240a8',
+  themeColor: '#fbd200',
 }
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${nunito.variable} font-sans antialiased min-h-screen`}>
-        {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+    <html lang="nl" className={`${assistant.variable} ${rubik.variable}`}>
+      <body className="min-h-screen">
+        <Providers>{children}</Providers>
       </body>
     </html>
   )

@@ -1,430 +1,184 @@
+'use client'
+
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
-import type { Tournament, Player, Pool, Race, PoolName, TournamentStage, Character, POINTS_SYSTEM } from './types'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import * as rules from './tournament'
+import type { Player, Settings, Tournament } from './types'
 
-interface TournamentStore {
-  tournaments: Tournament[]
-  currentTournament: Tournament | null
-  
-  // Tournament actions
-  createTournament: (name: string, date: string) => Tournament
-  setCurrentTournament: (id: string | null) => void
-  deleteTournament: (id: string) => void
-  
-  // Player actions
-  addPlayer: (player: Omit<Player, 'id' | 'totalPoints'>) => void
-  removePlayer: (playerId: string) => void
-  updatePlayer: (playerId: string, updates: Partial<Player>) => void
-  
-  // Pool actions
-  assignPlayerToPool: (playerId: string, poolName: PoolName) => void
-  autoAssignPools: () => void
-  
-  // Race actions
-  createRace: (poolName: PoolName) => Race
-  submitRaceResults: (raceId: string, results: { playerId: string; position: number }[]) => void
-  
-  // Tournament progression
-  advanceToLastChance: () => void
-  advanceToSemiFinals: () => void
-  advanceToFinal: () => void
-  
-  // Scoring helpers
-  getPlayerStatus: (playerId: string) => 'qualified' | 'last-chance' | 'eliminated' | 'pending'
-  getPoolStandings: (poolName: PoolName) => Player[]
+export type NewPlayer = Omit<Player, 'id'>
+
+/**
+ * All data lives in the browser (localStorage). Every change goes through `update`, which hands a
+ * tournament to a pure function from ./tournament. To move to a shared backend later, replace the
+ * persist storage below; the rules and the UI don't need to change.
+ */
+const STORAGE_KEY = 'mackart'
+
+/** Trim text fields and drop empty optional ones. */
+function cleanPlayer(p: NewPlayer): NewPlayer {
+  const out: NewPlayer = { name: p.name.trim() }
+  if (p.company?.trim()) out.company = p.company.trim()
+  if (p.department?.trim()) out.department = p.department.trim()
+  if (p.character) out.character = p.character
+  return out
 }
 
-const generateId = () => Math.random().toString(36).substring(2, 9)
-
-const POINTS_MAP: Record<number, number> = {
-  1: 15,
-  2: 12,
-  3: 10,
-  4: 8,
-  5: 6,
-  6: 5,
-  7: 4,
-  8: 3,
+interface State {
+  tournaments: Record<string, Tournament>
+  create: (name: string) => string
+  remove: (id: string) => void
+  /** Restore from a back-up: same id overwrites, other tournaments stay. */
+  importTournaments: (tournaments: Tournament[]) => void
+  rename: (id: string, name: string) => void
+  addPlayers: (id: string, players: NewPlayer[]) => void
+  updatePlayer: (id: string, playerId: string, patch: Partial<Omit<Player, 'id'>>) => void
+  removePlayer: (id: string, playerId: string) => void
+  updateSettings: (id: string, settings: Partial<Settings>) => void
+  /** Show or hide specials in this tournament; null goes back to the automatic rule. */
+  setSpecials: (id: string, characterIds: string[], visible: boolean | null) => void
+  drawPools: (id: string) => void
+  movePlayer: (id: string, playerId: string, poolId: string) => void
+  /** Swap two players, usually from different pools, so pool sizes stay the same. */
+  swapPlayers: (id: string, a: string, b: string) => void
+  start: (id: string) => void
+  /** Enter or correct a cup: scores per player, plus the order of players on the same score. */
+  submitResult: (id: string, raceId: string, scores: Record<string, number>, tiebreak?: string[]) => void
+  clearResult: (id: string, raceId: string) => void
+  decideTie: (id: string, poolId: string, order: string[]) => void
+  advance: (id: string) => void
+  goBack: (id: string) => void
 }
 
-export const useTournamentStore = create<TournamentStore>()(
+export const useStore = create<State>()(
   persist(
-    (set, get) => ({
-      tournaments: [],
-      currentTournament: null,
-      
-      createTournament: (name, date) => {
-        const tournament: Tournament = {
-          id: generateId(),
-          name,
-          date,
-          stage: 'pools',
-          pools: [
-            { name: 'A', players: [], races: [] },
-            { name: 'B', players: [], races: [] },
-            { name: 'C', players: [], races: [] },
-            { name: 'D', players: [], races: [] },
-          ],
-          players: [],
-        }
-        
-        set(state => ({
-          tournaments: [...state.tournaments, tournament],
-          currentTournament: tournament,
-        }))
-        
-        return tournament
-      },
-      
-      setCurrentTournament: (id) => {
-        if (!id) {
-          set({ currentTournament: null })
-          return
-        }
-        const tournament = get().tournaments.find(t => t.id === id)
-        set({ currentTournament: tournament || null })
-      },
-      
-      deleteTournament: (id) => {
-        set(state => ({
-          tournaments: state.tournaments.filter(t => t.id !== id),
-          currentTournament: state.currentTournament?.id === id ? null : state.currentTournament,
-        }))
-      },
-      
-      addPlayer: (playerData) => {
-        const player: Player = {
-          ...playerData,
-          id: generateId(),
-          totalPoints: 0,
-        }
-        
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            players: [...state.currentTournament.players, player],
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-      },
-      
-      removePlayer: (playerId) => {
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            players: state.currentTournament.players.filter(p => p.id !== playerId),
-            pools: state.currentTournament.pools.map(pool => ({
-              ...pool,
-              players: pool.players.filter(p => p.id !== playerId),
-            })),
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-      },
-      
-      updatePlayer: (playerId, updates) => {
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            players: state.currentTournament.players.map(p =>
-              p.id === playerId ? { ...p, ...updates } : p
-            ),
-            pools: state.currentTournament.pools.map(pool => ({
-              ...pool,
-              players: pool.players.map(p =>
-                p.id === playerId ? { ...p, ...updates } : p
-              ),
-            })),
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-      },
-      
-      assignPlayerToPool: (playerId, poolName) => {
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const player = state.currentTournament.players.find(p => p.id === playerId)
-          if (!player) return state
-          
-          // Remove player from all pools first
-          const updatedPools = state.currentTournament.pools.map(pool => ({
-            ...pool,
-            players: pool.players.filter(p => p.id !== playerId),
-          }))
-          
-          // Add to new pool
-          const targetPoolIndex = updatedPools.findIndex(p => p.name === poolName)
-          if (targetPoolIndex !== -1) {
-            updatedPools[targetPoolIndex] = {
-              ...updatedPools[targetPoolIndex],
-              players: [...updatedPools[targetPoolIndex].players, player],
+    (set, get) => {
+      const update = (id: string, fn: (t: Tournament) => Tournament) => {
+        const t = get().tournaments[id]
+        if (t) set({ tournaments: { ...get().tournaments, [id]: fn(t) } })
+      }
+      /** Setup changes that alter who plays invalidate the draw. */
+      const inSetup = (fn: (t: Tournament) => Tournament) => (t: Tournament) =>
+        t.status === 'setup' ? fn(t) : t
+
+      return {
+        tournaments: {},
+
+        create: name => {
+          const t = rules.emptyTournament(name)
+          set({ tournaments: { ...get().tournaments, [t.id]: t } })
+          return t.id
+        },
+        remove: id => {
+          const { [id]: _, ...rest } = get().tournaments
+          set({ tournaments: rest })
+        },
+        importTournaments: list =>
+          set({ tournaments: { ...get().tournaments, ...Object.fromEntries(list.map(t => [t.id, t])) } }),
+        rename: (id, name) => update(id, t => ({ ...t, name })),
+
+        addPlayers: (id, players) =>
+          update(id, inSetup(t => {
+            const existing = new Set(t.players.map(p => p.name.toLowerCase()))
+            const fresh = players
+              .map(p => cleanPlayer(p))
+              .filter(p => p.name && !existing.has(p.name.toLowerCase()) && (existing.add(p.name.toLowerCase()), true))
+              .map(p => ({ ...p, id: rules.makeId() }))
+            return { ...t, players: [...t.players, ...fresh].slice(0, 32), pools: [] }
+          })),
+        // Name, company, department and character can change any time, also mid-tournament.
+        updatePlayer: (id, playerId, patch) =>
+          update(id, t => ({
+            ...t,
+            players: t.players.map(p => (p.id === playerId ? { id: p.id, ...cleanPlayer({ ...p, ...patch }) } : p)),
+          })),
+        removePlayer: (id, playerId) =>
+          update(id, inSetup(t => ({ ...t, players: t.players.filter(p => p.id !== playerId), pools: [] }))),
+
+        updateSettings: (id, settings) =>
+          update(id, t => {
+            const next = { ...t, settings: { ...t.settings, ...settings } }
+            // Cups per pool only changes the plan before the start; Switches can change any time.
+            if (t.status !== 'setup') next.settings.cupsPerPool = t.settings.cupsPerPool
+            return t.status === 'running' ? rules.assignSwitches(next) : next
+          }),
+
+        setSpecials: (id, characterIds, visible) =>
+          update(id, t => {
+            const specials = { ...t.settings.specials }
+            for (const c of characterIds) {
+              if (visible === null) delete specials[c]
+              else specials[c] = visible
             }
-          }
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            pools: updatedPools,
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-      },
-      
-      autoAssignPools: () => {
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const players = [...state.currentTournament.players]
-          // Shuffle players
-          for (let i = players.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1))
-            ;[players[i], players[j]] = [players[j], players[i]]
-          }
-          
-          const pools: Pool[] = [
-            { name: 'A', players: [], races: [] },
-            { name: 'B', players: [], races: [] },
-            { name: 'C', players: [], races: [] },
-            { name: 'D', players: [], races: [] },
-          ]
-          
-          players.forEach((player, index) => {
-            const poolIndex = index % 4
-            pools[poolIndex].players.push(player)
-          })
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            pools,
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-      },
-      
-      createRace: (poolName) => {
-        const race: Race = {
-          id: generateId(),
-          poolName,
-          stage: 'pools',
-          results: [],
-          completed: false,
-        }
-        
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const updatedPools = state.currentTournament.pools.map(pool =>
-            pool.name === poolName
-              ? { ...pool, races: [...pool.races, race] }
-              : pool
-          )
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            pools: updatedPools,
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-        
-        return race
-      },
-      
-      submitRaceResults: (raceId, results) => {
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const raceResults = results.map(r => ({
-            ...r,
-            points: POINTS_MAP[r.position] || 0,
-          }))
-          
-          // Update player total points
-          const updatedPlayers = state.currentTournament.players.map(player => {
-            const result = raceResults.find(r => r.playerId === player.id)
-            if (result) {
-              return { ...player, totalPoints: player.totalPoints + result.points }
-            }
-            return player
-          })
-          
-          // Update race in pools
-          const updatedPools = state.currentTournament.pools.map(pool => ({
-            ...pool,
-            races: pool.races.map(race =>
-              race.id === raceId
-                ? { ...race, results: raceResults, completed: true }
-                : race
-            ),
-            players: pool.players.map(p => {
-              const updated = updatedPlayers.find(up => up.id === p.id)
-              return updated || p
-            }),
-          }))
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            players: updatedPlayers,
-            pools: updatedPools,
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-      },
-      
-      advanceToLastChance: () => {
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const lastChanceRace: Race = {
-            id: generateId(),
-            stage: 'last-chance',
-            results: [],
-            completed: false,
-          }
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            stage: 'last-chance' as TournamentStage,
-            lastChanceRace,
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-      },
-      
-      advanceToSemiFinals: () => {
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const semiFinals: Race[] = [
-            { id: generateId(), stage: 'semi-finals', results: [], completed: false },
-            { id: generateId(), stage: 'semi-finals', results: [], completed: false },
-          ]
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            stage: 'semi-finals' as TournamentStage,
-            semiFinals,
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-      },
-      
-      advanceToFinal: () => {
-        set(state => {
-          if (!state.currentTournament) return state
-          
-          const final: Race = {
-            id: generateId(),
-            stage: 'final',
-            results: [],
-            completed: false,
-          }
-          
-          const updatedTournament = {
-            ...state.currentTournament,
-            stage: 'final' as TournamentStage,
-            final,
-          }
-          
-          return {
-            currentTournament: updatedTournament,
-            tournaments: state.tournaments.map(t =>
-              t.id === updatedTournament.id ? updatedTournament : t
-            ),
-          }
-        })
-      },
-      
-      getPlayerStatus: (playerId) => {
-        const state = get()
-        if (!state.currentTournament) return 'pending'
-        
-        const pool = state.currentTournament.pools.find(p =>
-          p.players.some(player => player.id === playerId)
-        )
-        
-        if (!pool || pool.races.length === 0) return 'pending'
-        
-        // Sort players in pool by total points
-        const sortedPlayers = [...pool.players].sort((a, b) => b.totalPoints - a.totalPoints)
-        const playerIndex = sortedPlayers.findIndex(p => p.id === playerId)
-        
-        if (playerIndex < 2) return 'qualified'
-        if (playerIndex < 4) return 'last-chance'
-        return 'eliminated'
-      },
-      
-      getPoolStandings: (poolName) => {
-        const state = get()
-        if (!state.currentTournament) return []
-        
-        const pool = state.currentTournament.pools.find(p => p.name === poolName)
-        if (!pool) return []
-        
-        return [...pool.players].sort((a, b) => b.totalPoints - a.totalPoints)
-      },
-    }),
+            return { ...t, settings: { ...t.settings, specials } }
+          }),
+
+        drawPools: id => update(id, inSetup(t => ({ ...t, pools: rules.drawPools(t.players) }))),
+        movePlayer: (id, playerId, poolId) =>
+          update(id, inSetup(t => ({
+            ...t,
+            pools: t.pools.map(p => ({
+              ...p,
+              playerIds: p.id === poolId
+                ? [...p.playerIds.filter(x => x !== playerId), playerId]
+                : p.playerIds.filter(x => x !== playerId),
+            })),
+          }))),
+
+        swapPlayers: (id, a, b) =>
+          update(id, inSetup(t => ({
+            ...t,
+            pools: t.pools.map(p => ({ ...p, playerIds: p.playerIds.map(x => (x === a ? b : x === b ? a : x)) })),
+          }))),
+
+        start: id => update(id, rules.start),
+        submitResult: (id, raceId, scores, tiebreak) => update(id, t => rules.correctResult(t, raceId, scores, tiebreak)),
+        clearResult: (id, raceId) => update(id, t => rules.clearResult(t, raceId)),
+        decideTie: (id, poolId, order) => update(id, t => rules.decideTie(t, poolId, order)),
+        advance: id => update(id, rules.advance),
+        goBack: id => update(id, rules.goBack),
+      }
+    },
     {
-      name: 'mackart-tournament-storage',
-    }
-  )
+      name: STORAGE_KEY,
+      version: 3,
+      storage: createJSONStorage(() => localStorage),
+      // Version 1 was the first prototype: not compatible, not needed. Version 2 had single races
+      // instead of cups: upgraded in place.
+      migrate: (persisted, version) => {
+        if (version !== 2) return { tournaments: {} } as unknown as State
+        const { tournaments } = persisted as { tournaments: Record<string, Tournament> }
+        return {
+          tournaments: Object.fromEntries(Object.entries(tournaments).map(([id, t]) => [id, rules.upgradeTournament(t)])),
+        } as unknown as State
+      },
+      partialize: state => ({ tournaments: state.tournaments }) as State,
+    },
+  ),
 )
+
+/** True once localStorage has been read. Render nothing data-driven before that. */
+export function useHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => {
+    setHydrated(useStore.persist.hasHydrated())
+    return useStore.persist.onFinishHydration(() => setHydrated(true))
+  }, [])
+  return hydrated
+}
+
+/** Keep every open tab (admin and TV view) in sync: reload the store when another tab writes. */
+export function useCrossTabSync() {
+  useEffect(() => {
+    localStorage.removeItem('mackart-tournament-storage') // data of the first prototype
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) useStore.persist.rehydrate()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+}
+
+export function useTournament(id: string): Tournament | undefined {
+  return useStore(s => s.tournaments[id])
+}
